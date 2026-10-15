@@ -1,6 +1,6 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { PDFDownloadLink, PDFViewer } from "@react-pdf/renderer";
-import { Download } from "lucide-react";
+import { Download, FilePlus2 } from "lucide-react";
 import { InvestorLetterPDF, type InvestorLetterData } from "@/components/InvestorLetterPDF";
 
 const SUBJECT_OPTIONS = [
@@ -15,6 +15,8 @@ const SUBJECT_OPTIONS = [
 const DEFAULT_BODY = `We are writing to provide an important update regarding your investment.
 
 Paste the full letter text here. Use a blank line between paragraphs so the PDF preserves the intended spacing.`;
+
+const PAGE_BREAK_MARKER = "--- PAGE BREAK ---";
 
 function todayForInput(): string {
   const now = new Date();
@@ -40,6 +42,25 @@ export function InvestorLetter() {
   const [closing, setClosing] = useState("Sincerely,");
   const [signatory, setSignatory] = useState("VO2 Alternatives");
   const [includeConfidentialityNotice, setIncludeConfidentialityNotice] = useState(true);
+  const bodyInputRef = useRef<HTMLTextAreaElement>(null);
+
+  function insertPageBreak() {
+    const input = bodyInputRef.current;
+    const start = input?.selectionStart ?? body.length;
+    const end = input?.selectionEnd ?? start;
+    const before = body.slice(0, start);
+    const after = body.slice(end);
+    const leadingBreaks = before.length > 0 && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+    const trailingBreaks = after.length > 0 && !after.startsWith("\n\n") ? (after.startsWith("\n") ? "\n" : "\n\n") : "";
+    const insertion = `${leadingBreaks}${PAGE_BREAK_MARKER}${trailingBreaks}`;
+    const cursorPosition = start + insertion.length;
+
+    setBody(`${before}${insertion}${after}`);
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(cursorPosition, cursorPosition);
+    });
+  }
 
   const subject = subjectOption === "Custom" ? customSubject.trim() : subjectOption;
   const data = useMemo<InvestorLetterData>(
@@ -156,10 +177,21 @@ export function InvestorLetter() {
         </div>
 
         <div className="mt-4 flex flex-col gap-1.5">
-          <label htmlFor="letter-body" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Letter text
-          </label>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="letter-body" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Letter text
+            </label>
+            <button
+              type="button"
+              onClick={insertPageBreak}
+              className="flex items-center gap-1.5 border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/50"
+            >
+              <FilePlus2 className="h-3.5 w-3.5" />
+              Insert page break
+            </button>
+          </div>
           <textarea
+            ref={bodyInputRef}
             id="letter-body"
             value={body}
             onChange={(event) => setBody(event.target.value)}
@@ -167,7 +199,9 @@ export function InvestorLetter() {
             placeholder="Paste the letter text here. Separate paragraphs with a blank line."
             className="w-full resize-y border border-border bg-background px-3 py-2 text-sm leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
-          <p className="text-xs text-muted-foreground">Blank lines create paragraph breaks. Longer letters automatically continue onto additional pages.</p>
+          <p className="text-xs text-muted-foreground">
+            Blank lines are preserved. Use <span className="font-medium text-foreground">Insert page break</span> to force everything after the marker onto a new page.
+          </p>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">

@@ -58,7 +58,6 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   paragraph: {
-    marginBottom: 10,
     textAlign: "justify",
   },
   closing: {
@@ -83,13 +82,8 @@ const styles = StyleSheet.create({
     lineHeight: 1.3,
     color: C.muted,
   },
-  pageNumber: {
-    position: "absolute",
-    right: 26,
-    bottom: 25,
-    fontSize: 7,
-    fontFamily: "Helvetica",
-    color: C.muted,
+  continuationBody: {
+    paddingTop: 52,
   },
 });
 
@@ -102,66 +96,130 @@ function formatLetterDate(value: string): string {
   });
 }
 
-function paragraphs(body: string): string[] {
-  return body
-    .replace(/\r\n/g, "\n")
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.replace(/\n/g, " ").trim())
-    .filter(Boolean);
+type BodyBlock =
+  | { type: "paragraph"; text: string }
+  | { type: "spacer"; lines: number };
+
+function isPageBreakMarker(line: string): boolean {
+  const marker = line.trim().toUpperCase();
+  return marker === "--- PAGE BREAK ---" || marker === "[[PAGE BREAK]]";
+}
+
+function bodyBlocks(body: string): BodyBlock[] {
+  const blocks: BodyBlock[] = [];
+  let paragraphLines: string[] = [];
+  let blankLines = 0;
+
+  const flushParagraph = () => {
+    if (paragraphLines.length === 0) return;
+    blocks.push({ type: "paragraph", text: paragraphLines.join("\n") });
+    paragraphLines = [];
+  };
+
+  for (const line of body.replace(/\r\n/g, "\n").split("\n")) {
+    if (line.trim() === "") {
+      flushParagraph();
+      if (blocks.length > 0) blankLines += 1;
+      continue;
+    }
+
+    if (blankLines > 0) {
+      blocks.push({ type: "spacer", lines: blankLines });
+      blankLines = 0;
+    }
+    paragraphLines.push(line);
+  }
+
+  flushParagraph();
+  return blocks;
+}
+
+function bodySections(body: string): BodyBlock[][] {
+  const sections: string[] = [""];
+  for (const line of body.replace(/\r\n/g, "\n").split("\n")) {
+    if (isPageBreakMarker(line)) {
+      sections.push("");
+      continue;
+    }
+    const lastIndex = sections.length - 1;
+    sections[lastIndex] += `${sections[lastIndex] ? "\n" : ""}${line}`;
+  }
+  return sections.map(bodyBlocks);
+}
+
+function LetterBody({ blocks }: { blocks: BodyBlock[] }) {
+  return blocks.map((block, index) => {
+    if (block.type === "spacer") {
+      return <View key={`spacer-${index}`} style={{ height: block.lines * 10 }} />;
+    }
+    return (
+      <Text key={`paragraph-${index}`} style={styles.paragraph}>
+        {block.text}
+      </Text>
+    );
+  });
+}
+
+function LetterFooter({ includeConfidentialityNotice }: { includeConfidentialityNotice: boolean }) {
+  return (
+    <>
+      {includeConfidentialityNotice ? (
+        <Text style={styles.footer}>
+          This letter is confidential and intended solely for the named recipient. It may contain proprietary, non-public information. Please do not copy, forward, or distribute it without authorization.
+        </Text>
+      ) : null}
+    </>
+  );
 }
 
 export function InvestorLetterPDF({ data, logoSrc = "/vo2-logo.png" }: { data: InvestorLetterData; logoSrc?: string }) {
+  const sections = bodySections(data.body);
+
   return (
     <Document
       title={data.subject || "Investor Letter"}
       author="VO2 Alternatives"
       subject={data.subject || "Investor communication"}
     >
-      <Page size="LETTER" style={styles.page} wrap>
-        <View style={styles.letterhead}>
-          <Image src={logoSrc} style={styles.logo} />
-        </View>
+      {sections.map((blocks, sectionIndex) => (
+        <Page key={`section-${sectionIndex}`} size="LETTER" style={styles.page} wrap>
+          {sectionIndex === 0 ? (
+            <>
+              <View style={styles.letterhead}>
+                <Image src={logoSrc} style={styles.logo} />
+              </View>
+              <View style={styles.metadata}>
+                <View style={styles.metadataRow}>
+                  <Text style={styles.metadataLabel}>TO:</Text>
+                  <Text style={styles.metadataValue}>{data.recipient}</Text>
+                </View>
+                <View style={styles.metadataRow}>
+                  <Text style={styles.metadataLabel}>DATE:</Text>
+                  <Text style={styles.metadataValue}>{formatLetterDate(data.date)}</Text>
+                </View>
+                <View style={styles.metadataRow}>
+                  <Text style={styles.metadataLabel}>SUBJECT:</Text>
+                  <Text style={styles.metadataValue}>{data.subject}</Text>
+                </View>
+              </View>
+              <Text style={styles.salutation}>{data.salutation}</Text>
+            </>
+          ) : null}
 
-        <View style={styles.metadata}>
-          <View style={styles.metadataRow}>
-            <Text style={styles.metadataLabel}>TO:</Text>
-            <Text style={styles.metadataValue}>{data.recipient}</Text>
+          <View style={sectionIndex > 0 ? styles.continuationBody : undefined}>
+            <LetterBody blocks={blocks} />
+
+            {sectionIndex === sections.length - 1 ? (
+              <View wrap={false}>
+                <Text style={styles.closing}>{data.closing}</Text>
+                <Text style={styles.signatory}>{data.signatory}</Text>
+              </View>
+            ) : null}
           </View>
-          <View style={styles.metadataRow}>
-            <Text style={styles.metadataLabel}>DATE:</Text>
-            <Text style={styles.metadataValue}>{formatLetterDate(data.date)}</Text>
-          </View>
-          <View style={styles.metadataRow}>
-            <Text style={styles.metadataLabel}>SUBJECT:</Text>
-            <Text style={styles.metadataValue}>{data.subject}</Text>
-          </View>
-        </View>
 
-        <Text style={styles.salutation}>{data.salutation}</Text>
-
-        {paragraphs(data.body).map((paragraph, index) => (
-          <Text key={`${index}-${paragraph.slice(0, 20)}`} style={styles.paragraph}>
-            {paragraph}
-          </Text>
-        ))}
-
-        <View wrap={false}>
-          <Text style={styles.closing}>{data.closing}</Text>
-          <Text style={styles.signatory}>{data.signatory}</Text>
-        </View>
-
-        {data.includeConfidentialityNotice ? (
-          <Text style={styles.footer} fixed>
-            This letter is confidential and intended solely for the named recipient. It may contain proprietary, non-public information. Please do not copy, forward, or distribute it without authorization.
-          </Text>
-        ) : null}
-
-        <Text
-          style={styles.pageNumber}
-          render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`}
-          fixed
-        />
-      </Page>
+          <LetterFooter includeConfidentialityNotice={data.includeConfidentialityNotice} />
+        </Page>
+      ))}
     </Document>
   );
 }

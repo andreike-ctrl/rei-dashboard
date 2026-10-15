@@ -1,0 +1,9 @@
+.claude/
+.tmp/
+.git/
+.vercel/
+node_modules/
+dist/
+supabase/.temp/
+*.pptx
+*.inspect.ndjson

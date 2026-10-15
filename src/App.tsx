@@ -11,6 +11,7 @@ import { ClientDetail } from "@/pages/ClientDetail";
 import { DataInput } from "@/pages/DataInput";
 import { Report } from "@/pages/Report";
 import { NavReport } from "@/pages/NavReport";
+import { InvestorLetter } from "@/pages/InvestorLetter";
 import { Transactions } from "@/pages/Transactions";
 import { NotFound } from "@/pages/NotFound";
 
@@ -33,6 +34,7 @@ export default function App() {
               <Route path="/transactions" element={<Transactions />} />
               <Route path="/report" element={<Report />} />
               <Route path="/nav-report" element={<NavReport />} />
+              <Route path="/investor-letter" element={<InvestorLetter />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Route>

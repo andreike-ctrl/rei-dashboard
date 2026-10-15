@@ -14,6 +14,7 @@ const navItems = [
 const reportItems = [
   { to: "/report", label: "Property Report" },
   { to: "/nav-report", label: "NAV Report" },
+  { to: "/investor-letter", label: "Investor Letter" },
 ];
 
 export function Layout() {

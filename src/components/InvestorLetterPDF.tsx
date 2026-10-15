@@ -23,24 +23,18 @@ const styles = StyleSheet.create({
     paddingTop: 52,
     paddingBottom: 72,
     paddingHorizontal: 68,
-    fontFamily: "Helvetica",
-    fontSize: 10.5,
-    lineHeight: 1.48,
+    fontFamily: "Times-Roman",
+    fontSize: 11,
+    lineHeight: 1.46,
     color: C.text,
   },
   letterhead: {
     alignItems: "center",
-    marginBottom: 28,
+    marginBottom: 34,
   },
   logo: {
     width: 118,
     objectFit: "contain",
-  },
-  accent: {
-    width: 150,
-    height: 1.5,
-    backgroundColor: C.navy,
-    marginTop: 12,
   },
   metadata: {
     gap: 8,
@@ -58,6 +52,7 @@ const styles = StyleSheet.create({
   },
   metadataValue: {
     flex: 1,
+    fontSize: 10.5,
   },
   salutation: {
     marginBottom: 12,
@@ -71,7 +66,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   signatory: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "Times-Bold",
     color: C.navy,
   },
   footer: {
@@ -83,6 +78,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 0.7,
     borderTopColor: C.line,
     textAlign: "center",
+    fontFamily: "Helvetica",
     fontSize: 6.5,
     lineHeight: 1.3,
     color: C.muted,
@@ -92,6 +88,7 @@ const styles = StyleSheet.create({
     right: 26,
     bottom: 25,
     fontSize: 7,
+    fontFamily: "Helvetica",
     color: C.muted,
   },
 });
@@ -123,7 +120,6 @@ export function InvestorLetterPDF({ data, logoSrc = "/vo2-logo.png" }: { data: I
       <Page size="LETTER" style={styles.page} wrap>
         <View style={styles.letterhead}>
           <Image src={logoSrc} style={styles.logo} />
-          <View style={styles.accent} />
         </View>
 
         <View style={styles.metadata}>

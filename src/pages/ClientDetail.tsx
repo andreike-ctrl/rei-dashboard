@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { formatCurrency, formatMultiple } from "@/lib/format";
-import { isDistribution } from "@/lib/transactionTypes";
+import { DEFAULT_PROCEED_TYPES, isDistribution, type ProceedType } from "@/lib/transactionTypes";
 import type {
   Client,
   Investor,
@@ -41,6 +41,18 @@ export function ClientDetail() {
   const [valuations, setValuations] = useState<Valuation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedProceedTypes, setSelectedProceedTypes] = useState<Set<ProceedType>>(
+    () => new Set(DEFAULT_PROCEED_TYPES)
+  );
+
+  function toggleProceedType(type: ProceedType) {
+    setSelectedProceedTypes((current) => {
+      const next = new Set(current);
+      if (next.has(type)) next.delete(type);
+      else next.add(type);
+      return next;
+    });
+  }
 
   useEffect(() => {
     async function load() {
@@ -313,11 +325,16 @@ export function ClientDetail() {
         valuations={valuations}
       />
 
-      <DividendsChart transactions={transactions} />
+      <DividendsChart
+        transactions={transactions}
+        selectedTypes={selectedProceedTypes}
+        onToggleType={toggleProceedType}
+      />
 
       <DividendsPivotTable
         transactions={transactions}
         properties={properties}
+        selectedTypes={selectedProceedTypes}
       />
 
       <TransactionHistory

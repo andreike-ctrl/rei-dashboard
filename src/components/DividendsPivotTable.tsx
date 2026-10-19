@@ -3,12 +3,13 @@ import { Download } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatCurrency } from "@/lib/format";
 import { downloadCsv } from "@/lib/csv";
-import { isDistribution } from "@/lib/transactionTypes";
+import { isProceedType, type ProceedType } from "@/lib/transactionTypes";
 import type { Transaction, Property } from "@/types/database";
 
 interface DividendsPivotTableProps {
   transactions: Transaction[];
   properties: Property[];
+  selectedTypes: ReadonlySet<ProceedType>;
 }
 
 function toHalf(dateStr: string): { label: string; sortKey: string } {
@@ -21,18 +22,21 @@ function toHalf(dateStr: string): { label: string; sortKey: string } {
 export function DividendsPivotTable({
   transactions,
   properties,
+  selectedTypes,
 }: DividendsPivotTableProps) {
   const { propertyRows, halfColumns, cellMap, propertyTotals, columnTotals, grandTotal } =
     useMemo(() => {
       const propertyMap = new Map(properties.map((p) => [p.property_id, p]));
-      const dividends = transactions.filter((t) => isDistribution(t.type));
+      const proceeds = transactions.filter(
+        (transaction) => isProceedType(transaction.type) && selectedTypes.has(transaction.type)
+      );
 
       // Collect all half-year periods and build cell map
       const halves = new Map<string, string>(); // sortKey -> label
       const cells = new Map<string, number>(); // "propId-sortKey" -> amount
       const propIds = new Set<number>();
 
-      for (const t of dividends) {
+      for (const t of proceeds) {
         const { label, sortKey } = toHalf(t.date);
         halves.set(sortKey, label);
         propIds.add(t.property_id);
@@ -85,7 +89,7 @@ export function DividendsPivotTable({
         columnTotals: colTotals,
         grandTotal: grand,
       };
-    }, [transactions, properties]);
+    }, [transactions, properties, selectedTypes]);
 
   if (propertyRows.length === 0) {
     return null;
@@ -93,7 +97,7 @@ export function DividendsPivotTable({
 
   function handleDownload() {
     downloadCsv(
-      "distributions-by-property-period.csv",
+      "investor-proceeds-by-property-period.csv",
       ["Property", ...halfColumns.map((h) => h.label), "Total"],
       [
         ...propertyRows.map((prop) => [
@@ -109,7 +113,7 @@ export function DividendsPivotTable({
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>Distributions by Property &amp; Period</CardTitle>
+        <CardTitle>Investor Proceeds by Property &amp; Period</CardTitle>
         <button onClick={handleDownload} className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary/60 transition-colors border border-border">
           <Download className="h-3.5 w-3.5" /> CSV
         </button>

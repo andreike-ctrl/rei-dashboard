@@ -119,14 +119,16 @@ export function ValuationInputForm({ properties, investors, transactions }: Valu
   const selectedProperty = properties.find((p) => p.property_id === propertyId);
   const newNav = parseFloat(nav);
   const newUnits = parseFloat(unitsOutstanding);
-  const hasNewNav = !isNaN(newNav) && newNav > 0;
+  // A zero NAV is valid for a complete equity wipeout; only negative or
+  // non-numeric values should prevent submission.
+  const hasNewNav = !isNaN(newNav) && newNav >= 0;
   const hasNewUnits = !isNaN(newUnits) && newUnits > 0;
 
   // Investor NAV → implied total NAV
   const selectedCapEntry = capTable.find((e) => e.investorId === investorId);
   const investorNavVal = parseFloat(investorNav);
   const impliedTotalNav =
-    selectedCapEntry && !isNaN(investorNavVal) && investorNavVal > 0 && selectedCapEntry.ownership > 0
+    selectedCapEntry && !isNaN(investorNavVal) && investorNavVal >= 0 && selectedCapEntry.ownership > 0
       ? investorNavVal / selectedCapEntry.ownership
       : null;
 

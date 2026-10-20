@@ -12,7 +12,8 @@ import { TransactionHistory } from "@/components/TransactionHistory";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
-import { formatCurrency, formatMultiple } from "@/lib/format";
+import { formatCurrency, formatMultiple, formatPercent } from "@/lib/format";
+import { xirr } from "@/lib/xirr";
 import { DEFAULT_PROCEED_TYPES, isDistribution, type ProceedType } from "@/lib/transactionTypes";
 import type {
   Client,
@@ -180,10 +181,12 @@ export function ClientDetail() {
 
     // Latest nav_per_unit per property
     const latestNavPerUnit = new Map<number, number>();
+    let latestValuationDate = "";
     for (const v of valuations) {
       if (!latestNavPerUnit.has(v.property_id)) {
         latestNavPerUnit.set(v.property_id, v.nav_per_unit);
       }
+      if (v.date > latestValuationDate) latestValuationDate = v.date;
     }
 
     // Sum units per property
@@ -208,7 +211,30 @@ export function ClientDetail() {
 
     const profitLoss = currentNav + dividends + otherProceeds - capitalInvested;
 
-    return { capitalInvested, currentNav, dividends, otherProceeds, moic, profitLoss, latestNavPerUnit };
+    const cashFlows = transactions
+      .filter((t) => t.cash_amount !== 0)
+      .map((t) => ({
+        amount: t.cash_amount,
+        date: new Date(t.date + "T00:00:00"),
+      }));
+
+    const irrAsOfDate = transactions.reduce(
+      (latestDate, transaction) =>
+        transaction.date > latestDate ? transaction.date : latestDate,
+      latestValuationDate
+    );
+
+    if (currentNav !== 0 && irrAsOfDate) {
+      cashFlows.push({
+        amount: currentNav,
+        date: new Date(irrAsOfDate + "T00:00:00"),
+      });
+    }
+
+    cashFlows.sort((a, b) => a.date.getTime() - b.date.getTime());
+    const irr = xirr(cashFlows);
+
+    return { capitalInvested, currentNav, dividends, otherProceeds, moic, irr, profitLoss, latestNavPerUnit };
   }, [transactions, valuations]);
 
   if (loading) return <Spinner />;
@@ -274,11 +300,22 @@ export function ClientDetail() {
         <Card>
           <CardContent className="p-5">
             <p className="text-xs font-medium uppercase text-muted-foreground">
-              MOIC
+              Returns
             </p>
-            <p className="mt-1 text-lg font-bold text-foreground">
-              {formatMultiple(metrics.moic)}
-            </p>
+            <div className="mt-2 space-y-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-xs text-muted-foreground">Multiple</span>
+                <span className="font-bold tabular-nums text-foreground">
+                  {formatMultiple(metrics.moic)}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-xs text-muted-foreground">IRR</span>
+                <span className="font-bold tabular-nums text-foreground">
+                  {formatPercent(metrics.irr)}
+                </span>
+              </div>
+            </div>
           </CardContent>
         </Card>
         <Card>

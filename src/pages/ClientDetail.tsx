@@ -325,17 +325,21 @@ export function ClientDetail() {
         valuations={valuations}
       />
 
-      <DividendsChart
-        transactions={transactions}
-        selectedTypes={selectedProceedTypes}
-        onToggleType={toggleProceedType}
-      />
+      <Card className="overflow-hidden">
+        <DividendsChart
+          transactions={transactions}
+          selectedTypes={selectedProceedTypes}
+          onToggleType={toggleProceedType}
+          embedded
+        />
 
-      <DividendsPivotTable
-        transactions={transactions}
-        properties={properties}
-        selectedTypes={selectedProceedTypes}
-      />
+        <DividendsPivotTable
+          transactions={transactions}
+          properties={properties}
+          selectedTypes={selectedProceedTypes}
+          embedded
+        />
+      </Card>
 
       <TransactionHistory
         transactions={transactions}

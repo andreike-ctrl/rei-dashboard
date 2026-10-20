@@ -15,6 +15,7 @@ interface DividendsChartProps {
   vo2Raise?: number | null;
   selectedTypes?: ReadonlySet<ProceedType>;
   onToggleType?: (type: ProceedType) => void;
+  embedded?: boolean;
 }
 
 type AmountsByType = Record<ProceedType, number>;
@@ -74,6 +75,7 @@ export function DividendsChart({
   vo2Raise,
   selectedTypes: controlledSelectedTypes,
   onToggleType,
+  embedded = false,
 }: DividendsChartProps) {
   const [localSelectedTypes, setLocalSelectedTypes] = useState<Set<ProceedType>>(
     () => new Set(DEFAULT_PROCEED_TYPES)
@@ -97,8 +99,8 @@ export function DividendsChart({
   }));
   const visibleTypes = PROCEED_TYPES.filter((type) => selectedTypes.has(type));
 
-  return (
-    <Card>
+  const content = (
+    <>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -189,6 +191,8 @@ export function DividendsChart({
           </div>
         )}
       </CardContent>
-    </Card>
+    </>
   );
+
+  return embedded ? <div>{content}</div> : <Card>{content}</Card>;
 }

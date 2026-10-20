@@ -10,6 +10,7 @@ interface DividendsPivotTableProps {
   transactions: Transaction[];
   properties: Property[];
   selectedTypes: ReadonlySet<ProceedType>;
+  embedded?: boolean;
 }
 
 function toHalf(dateStr: string): { label: string; sortKey: string } {
@@ -23,6 +24,7 @@ export function DividendsPivotTable({
   transactions,
   properties,
   selectedTypes,
+  embedded = false,
 }: DividendsPivotTableProps) {
   const { propertyRows, halfColumns, cellMap, propertyTotals, columnTotals, grandTotal } =
     useMemo(() => {
@@ -110,8 +112,8 @@ export function DividendsPivotTable({
     );
   }
 
-  return (
-    <Card>
+  const content = (
+    <>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>Investor Proceeds by Property &amp; Period</CardTitle>
         <button onClick={handleDownload} className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary/60 transition-colors border border-border">
@@ -186,6 +188,8 @@ export function DividendsPivotTable({
           </table>
         </div>
       </CardContent>
-    </Card>
+    </>
   );
+
+  return embedded ? <div className="border-t border-border">{content}</div> : <Card>{content}</Card>;
 }

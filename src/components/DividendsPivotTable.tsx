@@ -28,7 +28,6 @@ export function DividendsPivotTable({
 }: DividendsPivotTableProps) {
   const { propertyRows, halfColumns, cellMap, propertyTotals, columnTotals, grandTotal } =
     useMemo(() => {
-      const propertyMap = new Map(properties.map((p) => [p.property_id, p]));
       const proceeds = transactions.filter(
         (transaction) => isProceedType(transaction.type) && selectedTypes.has(transaction.type)
       );
@@ -36,12 +35,10 @@ export function DividendsPivotTable({
       // Collect all half-year periods and build cell map
       const halves = new Map<string, string>(); // sortKey -> label
       const cells = new Map<string, number>(); // "propId-sortKey" -> amount
-      const propIds = new Set<number>();
 
       for (const t of proceeds) {
         const { label, sortKey } = toHalf(t.date);
         halves.set(sortKey, label);
-        propIds.add(t.property_id);
 
         const key = `${t.property_id}-${sortKey}`;
         cells.set(key, (cells.get(key) ?? 0) + t.cash_amount);
@@ -53,13 +50,17 @@ export function DividendsPivotTable({
         .map(([sortKey, label]) => ({ sortKey, label }));
 
       // Sort properties by investment date ascending (oldest first)
-      const sortedProps = Array.from(propIds)
-        .map((id) => ({
-          id,
-          name: propertyMap.get(id)?.name ?? `Property #${id}`,
-          investmentDate: propertyMap.get(id)?.investment_date ?? "",
+      const sortedProps = properties
+        .map((property) => ({
+          id: property.property_id,
+          name: property.name,
+          investmentDate: property.investment_date,
         }))
-        .sort((a, b) => a.investmentDate.localeCompare(b.investmentDate));
+        .sort(
+          (a, b) =>
+            a.investmentDate.localeCompare(b.investmentDate) ||
+            a.name.localeCompare(b.name)
+        );
 
       // Compute row totals
       const rowTotals = new Map<number, number>();

@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { NavReportPDF } from "@/components/NavReportPDF";
 import { Spinner } from "@/components/ui/Spinner";
 import { isDistribution } from "@/lib/transactionTypes";
+import { investmentIrr } from "@/lib/xirr";
 import type { Client, Investor, Transaction, Valuation, Property, PropertyLocation } from "@/types/database";
 import type { NavSnapshot } from "@/components/NavReportPDF";
 
@@ -36,6 +37,7 @@ export function NavReport() {
   // capture dividends paid in H2 that relate to the H1 period).
   const [reportPeriod, setReportPeriod] = useState<string>(PERIODS[2] ?? PERIODS[0]);
   const [includePortfolioPage, setIncludePortfolioPage] = useState(false);
+  const [includeIrr, setIncludeIrr] = useState(false);
 
   const [client, setClient] = useState<Client | null>(null);
   const [investors, setInvestors] = useState<Investor[]>([]);
@@ -123,8 +125,12 @@ export function NavReport() {
     const capitalByProp = new Map<number, number>();
     const distByProp = new Map<number, number>();
     const otherProceedsByProp = new Map<number, number>();
+    const txnsByProp = new Map<number, Transaction[]>();
 
     for (const t of clientTxns) {
+      const group = txnsByProp.get(t.property_id) ?? [];
+      group.push(t);
+      txnsByProp.set(t.property_id, group);
       if (t.units != null) unitsByProp.set(t.property_id, (unitsByProp.get(t.property_id) ?? 0) + t.units);
       if (FUNDING.has(t.type)) capitalByProp.set(t.property_id, (capitalByProp.get(t.property_id) ?? 0) + Math.abs(t.cash_amount));
       else if (isDistribution(t.type)) distByProp.set(t.property_id, (distByProp.get(t.property_id) ?? 0) + t.cash_amount);
@@ -139,6 +145,8 @@ export function NavReport() {
         const baseNav = val ? units * val.nav_per_unit : null;
         return {
           property: p,
+          transactions: txnsByProp.get(p.property_id) ?? [],
+          units,
           capital: capitalByProp.get(p.property_id) ?? 0,
           distributions: distByProp.get(p.property_id) ?? 0,
           otherProceeds: otherProceedsByProp.get(p.property_id) ?? 0,
@@ -160,7 +168,9 @@ export function NavReport() {
       const totalValue = (nav ?? 0) + r.distributions + r.otherProceeds;
       const moic = r.capital > 0 ? totalValue / r.capital : null;
       const profitLoss = totalValue - r.capital;
-      return { property: r.property, capital: r.capital, distributions: r.distributions, otherProceeds: r.otherProceeds, nav, moic, profitLoss };
+      const missingNav = (nav == null && r.units !== 0) || (nav != null && !Number.isFinite(nav));
+      const irr = includeIrr && !missingNav ? investmentIrr(r.transactions, nav ?? 0, periodEndDate) : null;
+      return { property: r.property, capital: r.capital, distributions: r.distributions, otherProceeds: r.otherProceeds, nav, moic, irr, missingNav, profitLoss };
     });
 
     const totalCapital = rows.reduce((s, r) => s + r.capital, 0);
@@ -170,8 +180,11 @@ export function NavReport() {
     const totalMoic = totalCapital > 0 ? (totalNav + totalDistributions + totalOtherProceeds) / totalCapital : null;
     const totalProfitLoss = rows.reduce((s, r) => s + r.profitLoss, 0);
 
-    return { rows, totalCapital, totalDistributions, totalOtherProceeds, totalNav, totalMoic, totalProfitLoss };
-  }, [client, dataLoading, baseRows, navOverrides]);
+    const totalIrr = includeIrr && !rows.some((r) => r.missingNav)
+      ? investmentIrr(baseRows.flatMap((r) => r.transactions), totalNav, periodEndDate)
+      : null;
+    return { rows, totalCapital, totalDistributions, totalOtherProceeds, totalNav, totalMoic, totalProfitLoss, includeIrr, totalIrr };
+  }, [client, dataLoading, baseRows, navOverrides, includeIrr, periodEndDate]);
 
   const pdfReady = snapshot !== null && client !== null;
   const fileName = client
@@ -264,6 +277,15 @@ export function NavReport() {
             className="h-4 w-4 rounded border-border text-blue-700 focus:ring-2 focus:ring-ring"
           />
           Include Portfolio Overview page (invested properties, map, NAV exposure by type)
+        </label>
+        <label className="mt-2 flex items-center gap-2 text-sm text-foreground">
+          <input
+            type="checkbox"
+            checked={includeIrr}
+            onChange={(e) => setIncludeIrr(e.target.checked)}
+            className="h-4 w-4 rounded border-border text-blue-700 focus:ring-2 focus:ring-ring"
+          />
+          Include estimated IRR for the portfolio and each property
         </label>
       </div>
 

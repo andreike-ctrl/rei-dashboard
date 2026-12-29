@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { formatCurrency, formatMultiple, formatPercent } from "@/lib/format";
-import { xirr } from "@/lib/xirr";
+import { investmentIrr } from "@/lib/xirr";
 import { DEFAULT_PROCEED_TYPES, isDistribution, type ProceedType } from "@/lib/transactionTypes";
 import type {
   Client,
@@ -211,28 +211,7 @@ export function ClientDetail() {
 
     const profitLoss = currentNav + dividends + otherProceeds - capitalInvested;
 
-    const cashFlows = transactions
-      .filter((t) => t.cash_amount !== 0)
-      .map((t) => ({
-        amount: t.cash_amount,
-        date: new Date(t.date + "T00:00:00"),
-      }));
-
-    const irrAsOfDate = transactions.reduce(
-      (latestDate, transaction) =>
-        transaction.date > latestDate ? transaction.date : latestDate,
-      latestValuationDate
-    );
-
-    if (currentNav !== 0 && irrAsOfDate) {
-      cashFlows.push({
-        amount: currentNav,
-        date: new Date(irrAsOfDate + "T00:00:00"),
-      });
-    }
-
-    cashFlows.sort((a, b) => a.date.getTime() - b.date.getTime());
-    const irr = xirr(cashFlows);
+    const irr = investmentIrr(transactions, currentNav, latestValuationDate);
 
     return { capitalInvested, currentNav, dividends, otherProceeds, moic, irr, profitLoss, latestNavPerUnit };
   }, [transactions, valuations]);
@@ -356,6 +335,7 @@ export function ClientDetail() {
       />
 
       <PropertyExposureTable
+        portfolioIrr={metrics.irr}
         investors={investors}
         transactions={transactions}
         properties={properties}

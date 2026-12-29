@@ -1,3 +1,4 @@
+import { formatPercent } from "@/lib/format";
 import {
   Document,
   Page,
@@ -345,6 +346,7 @@ export interface NavSnapshotRow {
   otherProceeds: number;
   nav: number | null;
   moic: number | null;
+  irr: number | null;
   profitLoss: number;
 }
 
@@ -355,6 +357,8 @@ export interface NavSnapshot {
   totalOtherProceeds: number;
   totalNav: number;
   totalMoic: number | null;
+  includeIrr: boolean;
+  totalIrr: number | null;
   totalProfitLoss: number;
 }
 
@@ -439,6 +443,7 @@ export function NavReportPDF({ client, investors: _investors, period, snapshot, 
               { label: "Other Proceeds (Sale / Redemption)", value: fmtCurrency(snapshot.totalOtherProceeds) },
               { label: "Estimated Profit / Loss", value: fmtCurrency(snapshot.totalProfitLoss) },
               { label: "Estimated MOIC", value: fmtMultiple(snapshot.totalMoic) },
+              ...(snapshot.includeIrr ? [{ label: "Estimated IRR (annualized)", value: formatPercent(snapshot.totalIrr) }] : []),
             ].map((item) => (
               <View key={item.label} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: C.gray100 }}>
                 <Text style={{ fontSize: 8.5, color: C.gray600 }}>{item.label}</Text>
@@ -466,6 +471,7 @@ export function NavReportPDF({ client, investors: _investors, period, snapshot, 
                 <Text style={s.thText}>Proceeds</Text>
               </View>
               <Text style={[s.thText, { flex: 1, textAlign: "right" }]}>Est. MOIC</Text>
+              {snapshot.includeIrr && <Text style={[s.thText, { flex: 1.3, textAlign: "right" }]}>Est. IRR</Text>}
               <Text style={[s.thText, { flex: 2, textAlign: "right" }]}>Profit / Loss</Text>
             </View>
             {snapshot.rows.map((row) => (
@@ -476,6 +482,7 @@ export function NavReportPDF({ client, investors: _investors, period, snapshot, 
                 <Text style={[s.tdText, { flex: 2, textAlign: "right" }]}>{fmtCurrency(row.distributions)}</Text>
                 <Text style={[s.tdText, { flex: 2, textAlign: "right" }]}>{row.otherProceeds !== 0 ? fmtCurrency(row.otherProceeds) : "—"}</Text>
                 <Text style={[s.tdText, { flex: 1, textAlign: "right" }]}>{fmtMultiple(row.moic)}</Text>
+                {snapshot.includeIrr && <Text style={[s.tdText, { flex: 1.3, textAlign: "right" }]}>{formatPercent(row.irr)}</Text>}
                 <Text style={[s.tdText, { flex: 2, textAlign: "right" }]}>{fmtCurrency(row.profitLoss)}</Text>
               </View>
             ))}
@@ -486,6 +493,7 @@ export function NavReportPDF({ client, investors: _investors, period, snapshot, 
               <Text style={[s.tdBold, { flex: 2, textAlign: "right" }]}>{fmtCurrency(snapshot.totalDistributions)}</Text>
               <Text style={[s.tdBold, { flex: 2, textAlign: "right" }]}>{fmtCurrency(snapshot.totalOtherProceeds)}</Text>
               <Text style={[s.tdBold, { flex: 1, textAlign: "right" }]}>{fmtMultiple(snapshot.totalMoic)}</Text>
+              {snapshot.includeIrr && <Text style={[s.tdBold, { flex: 1.3, textAlign: "right" }]}>{formatPercent(snapshot.totalIrr)}</Text>}
               <Text style={[s.tdBold, { flex: 2, textAlign: "right" }]}>{fmtCurrency(snapshot.totalProfitLoss)}</Text>
             </View>
           </View>

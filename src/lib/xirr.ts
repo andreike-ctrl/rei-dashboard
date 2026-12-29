@@ -1,3 +1,18 @@
+import type { Transaction } from "@/types/database";
+
+export function investmentIrr(transactions: Transaction[], nav: number, valuationDate = "") {
+  const flows: CashFlow[] = [];
+  let asOf = valuationDate;
+  for (const t of transactions) {
+    if (t.date > asOf) asOf = t.date;
+    if (t.cash_amount) flows.push({ amount: t.cash_amount, date: new Date(t.date + "T00:00:00") });
+  }
+  if (nav && asOf) flows.push({ amount: nav, date: new Date(asOf + "T00:00:00") });
+  flows.sort((a, b) => a.date.getTime() - b.date.getTime());
+  if (flows.length < 2 || flows[0].date.getTime() === flows[flows.length - 1].date.getTime()) return null;
+  return xirr(flows);
+}
+
 export interface CashFlow {
   amount: number; // negative = outflow, positive = inflow
   date: Date;

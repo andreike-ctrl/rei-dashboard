@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Download } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { formatCurrency, formatMultiple } from "@/lib/format";
+import { formatCurrency, formatMultiple, formatPercent } from "@/lib/format";
+import { investmentIrr } from "@/lib/xirr";
 import { downloadCsv } from "@/lib/csv";
 import { isDistribution } from "@/lib/transactionTypes";
 import type { Transaction, Investor, Property, Valuation } from "@/types/database";
@@ -18,6 +19,7 @@ const UNIT_TRANSACTION_TYPES = new Set([
 ]);
 
 interface PropertyExposureTableProps {
+  portfolioIrr: number | null;
   investors: Investor[];
   transactions: Transaction[];
   properties: Property[];
@@ -34,10 +36,12 @@ interface ExposureRow {
   dividends: number;
   otherProceeds: number;
   moic: number | null;
+  irr: number | null;
   profitLoss: number;
 }
 
 export function PropertyExposureTable({
+  portfolioIrr,
   investors,
   transactions,
   properties,
@@ -60,16 +64,17 @@ export function PropertyExposureTable({
     // Aggregate by property
     const byProperty = new Map<
       number,
-      { units: number; capitalInvested: number; dividends: number; otherProceeds: number }
+      { transactions: Transaction[]; units: number; capitalInvested: number; dividends: number; otherProceeds: number }
     >();
 
     for (const t of clientTxns) {
       let entry = byProperty.get(t.property_id);
       if (!entry) {
-        entry = { units: 0, capitalInvested: 0, dividends: 0, otherProceeds: 0 };
+        entry = { transactions: [], units: 0, capitalInvested: 0, dividends: 0, otherProceeds: 0 };
         byProperty.set(t.property_id, entry);
       }
 
+      entry.transactions.push(t);
       if (FUNDING_TYPES.has(t.type)) {
         entry.capitalInvested += -t.cash_amount;
       } else if (isDistribution(t.type)) {
@@ -108,6 +113,9 @@ export function PropertyExposureTable({
         dividends: entry.dividends,
         otherProceeds: entry.otherProceeds,
         moic,
+        irr: entry.units !== 0 && val?.nav_per_unit == null
+          ? null
+          : investmentIrr(entry.transactions, currentNav, val?.date),
         profitLoss,
       });
     }
@@ -158,7 +166,7 @@ export function PropertyExposureTable({
   function handleDownload() {
     downloadCsv(
       "property-exposure.csv",
-      ["Property", "Ownership %", "Capital Invested", "Current NAV", "Distributions", "Other Proceeds", "Est. MOIC", "Profit / Loss"],
+      ["Property", "Ownership %", "Capital Invested", "Current NAV", "Distributions", "Other Proceeds", "Est. MOIC", "Est. IRR", "Profit / Loss"],
       [
         ...rows.map((r) => [
           r.propertyName,
@@ -168,9 +176,10 @@ export function PropertyExposureTable({
           r.dividends,
           r.otherProceeds,
           r.moic != null ? r.moic.toFixed(2) + "x" : "",
+          r.irr != null ? formatPercent(r.irr) : "",
           r.profitLoss,
         ]),
-        ["Total", "", totals.capitalInvested, totals.currentNav, totals.dividends, totals.otherProceeds, totals.moic != null ? totals.moic.toFixed(2) + "x" : "", totals.profitLoss],
+        ["Total", "", totals.capitalInvested, totals.currentNav, totals.dividends, totals.otherProceeds, totals.moic != null ? totals.moic.toFixed(2) + "x" : "", portfolioIrr != null ? formatPercent(portfolioIrr) : "", totals.profitLoss],
       ]
     );
   }
@@ -214,6 +223,9 @@ export function PropertyExposureTable({
                 </th>
                 <th className="pb-3 pr-4 text-right font-medium text-muted-foreground">
                   Est. MOIC
+                </th>
+                <th className="pb-3 pr-4 text-right font-medium text-muted-foreground">
+                  Est. IRR
                 </th>
                 <th className="pb-3 text-right font-medium text-muted-foreground">
                   Profit / Loss
@@ -269,6 +281,9 @@ export function PropertyExposureTable({
                   <td className="py-3 pr-4 text-right tabular-nums text-foreground">
                     {formatMultiple(row.moic)}
                   </td>
+                  <td className="py-3 pr-4 text-right tabular-nums text-foreground">
+                    {formatPercent(row.irr)}
+                  </td>
                   <td
                     className={`py-3 text-right tabular-nums font-medium ${
                       row.profitLoss >= 0
@@ -301,6 +316,9 @@ export function PropertyExposureTable({
                 </td>
                 <td className="pt-3 pr-4 text-right font-semibold tabular-nums text-foreground">
                   {formatMultiple(totals.moic)}
+                </td>
+                <td className="pt-3 pr-4 text-right font-semibold tabular-nums text-foreground">
+                  {formatPercent(portfolioIrr)}
                 </td>
                 <td
                   className={`pt-3 text-right font-semibold tabular-nums ${

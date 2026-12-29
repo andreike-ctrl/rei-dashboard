@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { ClientHeader } from "@/components/ClientHeader";
 import { InvestorTable } from "@/components/InvestorTable";
 import { PropertyExposureTable } from "@/components/PropertyExposureTable";
+import { ClientNotes } from "@/components/ClientNotes";
 import { DividendsChart } from "@/components/DividendsChart";
 import { DividendsPivotTable } from "@/components/DividendsPivotTable";
 import { ClientNavChart } from "@/components/ClientNavChart";
@@ -223,6 +224,7 @@ export function ClientDetail() {
   return (
     <div className="space-y-6">
       <ClientHeader client={client} />
+      <ClientNotes key={client.client_id} clientId={client.client_id} />
 
       {/* Summary cards */}
       <div className="grid gap-4 sm:grid-cols-4 lg:grid-cols-7">

@@ -1,16 +1,7 @@
+import { UNIT_TRANSACTION_TYPES } from "@/lib/transactionEntry";
 import { useMemo } from "react";
 import { formatNumber, formatCurrency } from "@/lib/format";
 import type { Transaction, Investor, Client } from "@/types/database";
-
-/** Transaction types that affect unit ownership */
-const UNIT_TRANSACTION_TYPES = new Set([
-  "Capital Call",
-  "Funding",
-  "Purchase",
-  "Sale",
-  "Shares Awarded",
-  "Distribution", // distributions can return units (negative)
-]);
 
 interface CapTableProps {
   transactions: Transaction[];

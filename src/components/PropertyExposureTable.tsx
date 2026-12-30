@@ -5,18 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatCurrency, formatMultiple, formatPercent } from "@/lib/format";
 import { investmentIrr } from "@/lib/xirr";
 import { downloadCsv } from "@/lib/csv";
+import { UNIT_TRANSACTION_TYPES } from "@/lib/transactionEntry";
 import { isDistribution } from "@/lib/transactionTypes";
 import type { Transaction, Investor, Property, Valuation } from "@/types/database";
 
 const FUNDING_TYPES = new Set(["Capital Call", "Funding", "Purchase"]);
-const UNIT_TRANSACTION_TYPES = new Set([
-  "Capital Call",
-  "Funding",
-  "Purchase",
-  "Sale",
-  "Shares Awarded",
-  "Distribution",
-]);
 
 interface PropertyExposureTableProps {
   portfolioIrr: number | null;

@@ -1,3 +1,4 @@
+import { UNIT_TRANSACTION_TYPES } from "@/lib/transactionEntry";
 import { useEffect, useState, useCallback } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -23,15 +24,6 @@ import type {
   Investor,
   Client,
 } from "@/types/database";
-
-const UNIT_TRANSACTION_TYPES = new Set([
-  "Capital Call",
-  "Funding",
-  "Purchase",
-  "Sale",
-  "Shares Awarded",
-  "Distribution",
-]);
 
 type Phase = "configure" | "review" | "submitted";
 

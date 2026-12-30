@@ -8,6 +8,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { formatCurrency, formatMultiple } from "@/lib/format";
 import { downloadCsv } from "@/lib/csv";
+import { UNIT_TRANSACTION_TYPES } from "@/lib/transactionEntry";
 import { isDistribution } from "@/lib/transactionTypes";
 import type {
   Client,
@@ -17,14 +18,6 @@ import type {
 } from "@/types/database";
 
 const FUNDING_TYPES = new Set(["Capital Call", "Funding", "Purchase"]);
-const UNIT_TRANSACTION_TYPES = new Set([
-  "Capital Call",
-  "Funding",
-  "Purchase",
-  "Sale",
-  "Shares Awarded",
-  "Distribution",
-]);
 
 interface ClientRow {
   client: Client;

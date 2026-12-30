@@ -1,3 +1,4 @@
+import { UNIT_TRANSACTION_TYPES } from "@/lib/transactionEntry";
 import { useState, useEffect, useMemo } from "react";
 import { CheckCircle2, TrendingUp, TrendingDown, Minus, AlertTriangle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -16,15 +17,6 @@ import {
   formatPercent,
 } from "@/lib/format";
 import type { Property, Valuation, Investor, Transaction } from "@/types/database";
-
-const UNIT_TRANSACTION_TYPES = new Set([
-  "Capital Call",
-  "Funding",
-  "Purchase",
-  "Sale",
-  "Shares Awarded",
-  "Distribution",
-]);
 
 const inputClass =
   "h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1";

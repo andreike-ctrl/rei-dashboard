@@ -15,6 +15,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { formatCurrency, formatMultiple, formatPercent } from "@/lib/format";
 import { investmentIrr } from "@/lib/xirr";
+import { UNIT_TRANSACTION_TYPES } from "@/lib/transactionEntry";
 import { DEFAULT_PROCEED_TYPES, isDistribution, type ProceedType } from "@/lib/transactionTypes";
 import type {
   Client,
@@ -25,14 +26,6 @@ import type {
 } from "@/types/database";
 
 const FUNDING_TYPES = new Set(["Capital Call", "Funding", "Purchase"]);
-const UNIT_TRANSACTION_TYPES = new Set([
-  "Capital Call",
-  "Funding",
-  "Purchase",
-  "Sale",
-  "Shares Awarded",
-  "Distribution",
-]);
 
 export function ClientDetail() {
   const { id } = useParams<{ id: string }>();

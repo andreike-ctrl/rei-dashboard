@@ -1,3 +1,4 @@
+import { UNIT_TRANSACTION_TYPES } from "@/lib/transactionEntry";
 import { useEffect, useState } from "react";
 import { ChevronDown, Download } from "lucide-react";
 import { downloadCsv } from "@/lib/csv";
@@ -189,12 +190,11 @@ export function PropertyDetail() {
   const allMetrics = [...metrics, ...derivedMetrics];
 
   // Cap table CSV
-  const UNIT_TYPES = new Set(["Capital Call", "Funding", "Purchase", "Sale", "Shares Awarded", "Distribution"]);
   const clientMap = new Map(clients.map((c) => [c.client_id, c]));
   const investorMap = new Map(investors.map((i) => [i.investor_id, i]));
   const unitsByInvestor = new Map<number, number>();
   for (const txn of transactions) {
-    if (!UNIT_TYPES.has(txn.type) || txn.units == null) continue;
+    if (!UNIT_TRANSACTION_TYPES.has(txn.type) || txn.units == null) continue;
     unitsByInvestor.set(txn.investor_id, (unitsByInvestor.get(txn.investor_id) ?? 0) + txn.units);
   }
   const totalCapTableUnits = Array.from(unitsByInvestor.values()).reduce((a, b) => a + b, 0);

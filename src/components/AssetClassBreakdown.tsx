@@ -1,3 +1,4 @@
+import { UNIT_TRANSACTION_TYPES } from "@/lib/transactionEntry";
 import { useMemo } from "react";
 import {
   ResponsiveContainer,
@@ -9,15 +10,6 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatCurrency } from "@/lib/format";
 import type { Transaction, Property } from "@/types/database";
-
-const UNIT_TRANSACTION_TYPES = new Set([
-  "Capital Call",
-  "Funding",
-  "Purchase",
-  "Sale",
-  "Shares Awarded",
-  "Distribution",
-]);
 
 const COLORS = [
   "#1e40af",

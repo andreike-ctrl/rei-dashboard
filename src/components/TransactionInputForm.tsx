@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { ENTRY_RULES, prepareEntry } from "@/lib/transactionEntry";
 import {
   Card,
   CardContent,
@@ -9,19 +10,23 @@ import {
 } from "@/components/ui/Card";
 import type { Property, Investor, Client } from "@/types/database";
 
-const TRANSACTION_TYPES = [
-  "Funding",
-  "Capital Call",
-  "Purchase",
-  "Sale",
-  "Shares Awarded",
-  "Distribution",
-  "Exit",
-  "Refi",
-  "Return of Capital",
-  "Management Fee",
-  "Interest",
-];
+const signedCash = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", signDisplay: "exceptZero",
+});
+const signedUnits = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 4, signDisplay: "exceptZero",
+});
+
+function TransactionSummary({ cash_amount, units }: { cash_amount: number; units: number | null }) {
+  return (
+    <div className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
+      <span>Investor cash flow: <strong>{signedCash.format(cash_amount)}</strong></span>
+      <span>{units == null ? "No unit change" : (
+        <>{units > 0 ? "Units added" : "Units removed"}: <strong>{signedUnits.format(units)}</strong></>
+      )}</span>
+    </div>
+  );
+}
 
 const inputClass =
   "h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1";
@@ -43,6 +48,7 @@ export function TransactionInputForm({
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [cashAmount, setCashAmount] = useState("");
   const [units, setUnits] = useState("");
+  const [redeem, setRedeem] = useState(false);
   const [navPerUnit, setNavPerUnit] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -52,16 +58,11 @@ export function TransactionInputForm({
 
   const clientMap = new Map(clients.map((c) => [c.client_id, c]));
 
-  const isValid =
-    propertyId != null &&
-    investorId != null &&
-    type !== "" &&
-    date !== "" &&
-    cashAmount !== "" &&
-    !isNaN(parseFloat(cashAmount));
+  const entry = prepareEntry(type, cashAmount, units, navPerUnit, redeem);
+  const isValid = propertyId != null && investorId != null && date !== "" && entry?.values != null;
 
   async function handleSubmit() {
-    if (!isValid) return;
+    if (!isValid || submitting) return;
 
     setSubmitting(true);
     setSubmitError(null);
@@ -71,9 +72,7 @@ export function TransactionInputForm({
       investor_id: investorId,
       property_id: propertyId,
       type,
-      cash_amount: parseFloat(cashAmount),
-      units: units ? parseFloat(units) : null,
-      nav_per_unit: navPerUnit ? parseFloat(navPerUnit) : null,
+      ...entry.values,
       notes: notes || null,
     };
 
@@ -95,13 +94,14 @@ export function TransactionInputForm({
     setDate(new Date().toISOString().slice(0, 10));
     setCashAmount("");
     setUnits("");
+    setRedeem(false);
     setNavPerUnit("");
     setNotes("");
     setSubmitError(null);
     setSubmitted(false);
   }
 
-  if (submitted) {
+  if (submitted && entry?.values) {
     const investor = investors.find((i) => i.investor_id === investorId);
     const property = properties.find((p) => p.property_id === propertyId);
 
@@ -113,9 +113,12 @@ export function TransactionInputForm({
             Transaction Submitted
           </h3>
           <p className="mt-2 text-sm text-muted-foreground">
-            {type} of {parseFloat(cashAmount).toLocaleString("en-US", { style: "currency", currency: "USD" })} for{" "}
+            {type} for{" "}
             {investor?.name ?? "Unknown"} in {property?.name ?? "Unknown"}.
           </p>
+          <div className="flex justify-center">
+            <TransactionSummary {...entry.values} />
+          </div>
           <button
             onClick={handleReset}
             style={{ paddingLeft: "2.5rem", paddingRight: "2.5rem" }}
@@ -132,14 +135,18 @@ export function TransactionInputForm({
     <Card>
       <CardHeader>
         <CardTitle>New Transaction</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Enter positive amounts and units. The transaction type sets the signs automatically.
+        </p>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <fieldset disabled={submitting} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label htmlFor="transaction-property" className="mb-1.5 block text-sm font-medium text-foreground">
               Property
             </label>
             <select
+              id="transaction-property"
               value={propertyId ?? ""}
               onChange={(e) => {
                 const val = e.target.value;
@@ -157,10 +164,11 @@ export function TransactionInputForm({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label htmlFor="transaction-investor" className="mb-1.5 block text-sm font-medium text-foreground">
               Investor
             </label>
             <select
+              id="transaction-investor"
               value={investorId ?? ""}
               onChange={(e) => {
                 const val = e.target.value;
@@ -182,28 +190,37 @@ export function TransactionInputForm({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label htmlFor="transaction-type" className="mb-1.5 block text-sm font-medium text-foreground">
               Transaction Type
             </label>
             <select
+              id="transaction-type"
               value={type}
-              onChange={(e) => setType(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setType(next);
+                setRedeem(false);
+                setUnits("");
+                if (!ENTRY_RULES.find(rule => rule.type === next)?.cash) setCashAmount("");
+                setSubmitError(null);
+              }}
               className={inputClass}
             >
               <option value="">Select type...</option>
-              {TRANSACTION_TYPES.map((t) => (
+              {ENTRY_RULES.map(({ type: t }) => (
                 <option key={t} value={t}>
-                  {t}
+                  {t === "Interest" ? "Interest received" : t}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label htmlFor="transaction-date" className="mb-1.5 block text-sm font-medium text-foreground">
               Date
             </label>
             <input
+              id="transaction-date"
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
@@ -212,61 +229,82 @@ export function TransactionInputForm({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
-              Cash Amount
+            <label htmlFor="transaction-cash" className="mb-1.5 block text-sm font-medium text-foreground">
+              Cash Amount {entry && (entry.rule.cash < 0 ? "(paid)" : entry.rule.cash > 0 ? "(received)" : "(none)")}
             </label>
             <input
-              type="number"
-              step="0.01"
+              id="transaction-cash"
+              inputMode="decimal"
+              disabled={!entry?.rule.cash}
+              aria-required={!!entry?.rule.cash}
+              aria-invalid={entry?.cashError}
               placeholder="0.00"
               value={cashAmount}
               onChange={(e) => setCashAmount(e.target.value)}
-              className={inputClass}
+              className={inputClass + " disabled:opacity-50"}
             />
+            {entry?.cashError && <p role="alert" className="mt-1 text-xs text-red-600">Enter a positive amount with up to 2 decimals, e.g. 58000.00.</p>}
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label htmlFor="transaction-units" className="mb-1.5 block text-sm font-medium text-foreground">
               Units
               <span className="ml-1 font-normal text-muted-foreground">
-                (optional)
+                {entry && !entry.useUnits && "(none)"}
+                {entry?.useUnits && (entry.removeUnits ? "(removed)" : entry.unitsRequired ? "(added)" : "(only if issued)")}
               </span>
             </label>
             <input
-              type="number"
-              step="0.01"
+              id="transaction-units"
+              inputMode="decimal"
+              disabled={!entry?.useUnits}
+              aria-required={entry?.unitsRequired}
+              aria-invalid={entry?.unitsError}
               placeholder="—"
               value={units}
               onChange={(e) => setUnits(e.target.value)}
-              className={inputClass}
+              className={inputClass + " disabled:opacity-50"}
             />
+            {entry?.rule.units === "redemption" && (
+              <label className="mt-2 flex items-center gap-2 text-xs">
+                <input type="checkbox" checked={redeem} onChange={e => {
+                  setRedeem(e.target.checked);
+                  setUnits("");
+                }} />
+                This payment also redeems units
+              </label>
+            )}
+            {entry?.unitsError && <p role="alert" className="mt-1 text-xs text-red-600">Enter positive units with up to 4 decimals.</p>}
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label htmlFor="transaction-nav" className="mb-1.5 block text-sm font-medium text-foreground">
               NAV per Unit
               <span className="ml-1 font-normal text-muted-foreground">
                 (optional)
               </span>
             </label>
             <input
-              type="number"
-              step="0.01"
+              id="transaction-nav"
+              inputMode="decimal"
+              aria-invalid={entry?.navError}
               placeholder="—"
               value={navPerUnit}
               onChange={(e) => setNavPerUnit(e.target.value)}
               className={inputClass}
             />
+            {entry?.navError && <p role="alert" className="mt-1 text-xs text-red-600">Enter zero or a positive NAV with up to 4 decimals.</p>}
           </div>
 
           <div className="sm:col-span-2 lg:col-span-2">
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label htmlFor="transaction-notes" className="mb-1.5 block text-sm font-medium text-foreground">
               Notes
               <span className="ml-1 font-normal text-muted-foreground">
                 (optional)
               </span>
             </label>
             <input
+              id="transaction-notes"
               type="text"
               placeholder="e.g. Q4 2024 capital call"
               value={notes}
@@ -274,7 +312,19 @@ export function TransactionInputForm({
               className={inputClass}
             />
           </div>
-        </div>
+        </fieldset>
+
+        {entry && (
+          <div aria-live="polite" className="mt-5 rounded-md border border-border bg-muted/40 px-4 py-3">
+            <h4 className="text-sm font-medium">Transaction preview · {type}</h4>
+            {entry.values ? <TransactionSummary {...entry.values} /> : (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {entry.rule.cash === 0 ? "No cash changes hands." : entry.rule.cash < 0 ? "The investor pays cash." : "The investor receives cash."}
+                {" "}{entry.useUnits ? (entry.removeUnits ? "Enter the units removed." : entry.unitsRequired ? "Enter the units added." : "Enter units only if issued.") : "No unit change."}
+              </p>
+            )}
+          </div>
+        )}
 
         {submitError && (
           <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
